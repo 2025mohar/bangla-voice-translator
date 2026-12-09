@@ -25,6 +25,7 @@ inference_lock = Lock()
 MAX_AUDIO_BYTES = 64 * 1024 * 1024
 MAX_AUDIO_SECONDS = 5 * 60
 SAMPLE_RATE = 16_000
+ASR_SEGMENT_SECONDS = 20
 CODEC_PADDING_SAMPLES = SAMPLE_RATE // 10
 AUDIO_FORMATS = "wav,mp3,ogg,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,flac,aiff,aac,caf"
 
@@ -46,10 +47,15 @@ def model_files_ready():
 
 @lru_cache(maxsize=1)
 def speech_model():
-    return OfflineRecognizer.from_nemo_ctc(
-        model=str(SPEECH_DIR / "model.int8.onnx"),
+    return OfflineRecognizer.from_transducer(
+        encoder=str(SPEECH_DIR / "int8/encoder.onnx"),
+        decoder=str(SPEECH_DIR / "int8/decoder.onnx"),
+        joiner=str(SPEECH_DIR / "int8/joiner.onnx"),
         tokens=str(SPEECH_DIR / "tokens.txt"),
+        sample_rate=SAMPLE_RATE,
         num_threads=4,
+        decoding_method="modified_beam_search",
+        max_active_paths=8,
     )
 
 
@@ -100,9 +106,9 @@ def decode_audio(blob, recording=False):
 
 def recognize(samples):
     clips = [samples]
-    if len(samples) > 30 * SAMPLE_RATE:
+    if len(samples) > ASR_SEGMENT_SECONDS * SAMPLE_RATE:
         chunks = get_speech_timestamps(
-            samples, max_speech_duration_s=30, min_silence_duration_ms=650
+            samples, max_speech_duration_s=ASR_SEGMENT_SECONDS, min_silence_duration_ms=650
         )
         clips = [samples[chunk["start"]:chunk["end"]] for chunk in chunks]
 

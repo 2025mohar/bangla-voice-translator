@@ -89,6 +89,10 @@ def evaluate(dataset, count, offset):
         "processing_seconds": round(compute, 1),
         "word_error_rate": round(word_errors / reference_words, 4),
         "character_error_rate": round(char_errors / reference_chars, 4),
+        "word_errors": word_errors,
+        "reference_words": reference_words,
+        "character_errors": char_errors,
+        "reference_characters": reference_chars,
         "empty_transcripts": no_transcript,
     }
 
@@ -98,11 +102,26 @@ def main():
     parser.add_argument("--dataset", choices=DATASETS, nargs="+", default=DATASETS)
     parser.add_argument("--count", type=int, default=12)
     parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument(
+        "--max-wer",
+        type=float,
+        help="Exit unsuccessfully if any selected dataset exceeds this rate (0.05 = 5%%).",
+    )
     args = parser.parse_args()
     if not 1 <= args.count <= 100 or args.offset < 0:
         parser.error("use a count of 1–100 and a nonnegative offset")
+    if args.max_wer is not None and not 0 <= args.max_wer <= 1:
+        parser.error("--max-wer must be between 0 and 1")
+    results = []
     for dataset in args.dataset:
-        print(json.dumps(evaluate(dataset, args.count, args.offset)), flush=True)
+        result = evaluate(dataset, args.count, args.offset)
+        results.append(result)
+        print(json.dumps(result), flush=True)
+    if args.max_wer is not None and any(
+        result["word_errors"] > args.max_wer * result["reference_words"]
+        for result in results
+    ):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

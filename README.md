@@ -42,27 +42,27 @@ For computer-only use, keep the backend bound to `127.0.0.1`. On the LAN binding
 Run the local recognizer on a reproducible sample of public recordings:
 
 ```sh
-.venv/bin/python evaluate.py --count 10
+.venv/bin/python evaluate.py --count 20 --offset 10
 ```
 
-The script uses the first ten records per dataset and reports word error rate, character error rate, and local processing time. Lower error rates are better. It downloads test clips into an ignored local cache. The benchmark makes network requests for those public samples. The recognizer processes them locally.
+This command evaluates 20 recordings per dataset, skipping the first 10. It reports word error rate, character error rate, and local processing time. The benchmark downloads public samples into an ignored cache and processes them locally. Add `--max-wer 0.05` to have the command return a failing exit status if any selected dataset exceeds a 5% word error rate.
 
 The sample includes Bengali read speech from [FLEURS](https://huggingface.co/datasets/google/fleurs) and [Common Voice](https://arxiv.org/abs/2206.14053), and Bangladeshi spoken questions from [Simple Voice Questions](https://huggingface.co/datasets/google/svq), via [MeetKai's Bengali ASR evaluation collection](https://huggingface.co/datasets/meetkai/bengali-asr-eval). These small samples do not represent every dialect, speaker, or recording condition.
 
-Measured on the same 30 recordings on an Apple Silicon Mac:
+Both models were measured on the same 60 recordings on an Apple Silicon Mac:
 
-| Sample | Original Whisper Small WER | FastConformer WER |
+| Sample | FastConformer WER | Zipformer WER |
 | --- | ---: | ---: |
-| FLEURS Bengali read speech | 38.3% | 14.4% |
-| Common Voice Bengali read speech | 31.9% | 12.5% |
-| Bangladeshi spoken questions | 44.4% | 27.2% |
+| FLEURS Bengali read speech | 22.8% | 4.8% |
+| Common Voice Bengali read speech | 15.4% | 5.3% |
+| Bangladeshi spoken questions | 26.9% | 23.9% |
 
-The recognition step processed 270 seconds of audio in 2.9 seconds with FastConformer, compared with about 105 seconds in the original implementation. This excludes downloads and translation.
+The FLEURS result corresponds to 17 word errors across 351 reference words on this sample. Noise, dialect, and code-switching can change recognition accuracy.
 
 ## Models
 
 The app code connects existing speech and translation models. The model files, downloaded evaluation data, and any local recordings are excluded from this repository.
 
-Speech recognition uses [SayedShaun's Bengali FastConformer CTC](https://huggingface.co/SayedShaun/stt_bn_fastconformer_ctc_large), exported and quantized to INT8 by [Sporer](https://huggingface.co/Sporer/sherpa-onnx-nemo-fastconformer-ctc-bn-int8) under CC BY 4.0. It runs with sherpa-onnx. The recognizer outputs plain transcripts, so you may want to add punctuation before translating.
+Speech recognition uses [SayedShaun's Bangla Zipformer INT8 ONNX export](https://huggingface.co/SayedShaun/bangla-zipformer-onnx), licensed under CC BY-SA 4.0 and run with sherpa-onnx. The setup script downloads its pinned weights separately.
 
 Translation uses AI4Bharat IndicTrans2, with the [English ONNX export](https://huggingface.co/hari31416/indictrans2-indic-en-dist-200M-ONNX-int8) and the [Indic ONNX export](https://huggingface.co/hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8) for Hindi. See the model cards for details and licensing.
