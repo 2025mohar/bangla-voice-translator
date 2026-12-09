@@ -12,7 +12,6 @@ const clear = byId("clear");
 const status = byId("status");
 const clipNote = byId("clip-note");
 const preview = byId("preview");
-const wordHints = byId("word-hints");
 const retry = byId("retry-transcription");
 
 let recorder;
@@ -40,7 +39,6 @@ function refresh() {
   recordLabel.textContent = recording ? "Stop recording" : "Start recording";
   record.disabled = !idle && !recording;
   upload.disabled = !idle;
-  wordHints.disabled = !idle;
   retry.hidden = !lastClip;
   retry.disabled = !idle;
   transcript.readOnly = !idle;
@@ -86,7 +84,6 @@ async function transcribe(audio, name, recording = false) {
     const form = new FormData();
     form.append("audio", audio, name);
     if (recording) form.append("recording", "true");
-    if (wordHints.value.trim()) form.append("word_hints", wordHints.value.trim());
     const result = await request("transcribe", { method: "POST", body: form });
     transcript.value = result.transcript;
     translation.value = "";

@@ -71,7 +71,6 @@ function Translator() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(0);
-  const [wordHints, setWordHints] = useState("");
   const [transcript, setTranscript] = useState("");
   const [translation, setTranslation] = useState("");
   const [target, setTarget] = useState("en");
@@ -155,7 +154,6 @@ function Translator() {
       const form = new FormData();
       form.append("audio", { uri: recorder.uri, name: "recording.m4a", type: "audio/mp4" });
       form.append("recording", "true");
-      if (wordHints.trim()) form.append("word_hints", wordHints.trim());
       const result = await request(server, "transcribe", { method: "POST", body: form });
       setTranscript(result.transcript);
       setTranslation("");
@@ -181,7 +179,7 @@ function Translator() {
       if (elapsed === maxSeconds) void stopRecording();
     }, 200);
     return () => clearInterval(timer);
-  }, [recording, recorder, server, wordHints]);
+  }, [recording, recorder, server]);
 
   async function translate() {
     if (phaseRef.current !== "idle" || !transcript.trim()) return;
@@ -226,18 +224,6 @@ function Translator() {
           </View>
 
           <View style={[styles.card, styles.recorder]}>
-            <Text style={styles.note}>Name or word hints (optional)</Text>
-            <TextInput
-              style={[styles.address, styles.wordHints]}
-              accessibilityLabel="Name or word hints, separated by commas"
-              placeholder="চট্টগ্রামের, জাফলংয়ে"
-              placeholderTextColor="#78748a"
-              autoCorrect={false}
-              value={wordHints}
-              onChangeText={setWordHints}
-              maxLength={300}
-              editable={idle}
-            />
             <Button
               label={recording ? "Stop recording" : "Start recording"}
               onPress={recording ? stopRecording : startRecording}
@@ -301,7 +287,6 @@ const styles = StyleSheet.create({
   title: { color: "#222039", fontSize: 29, lineHeight: 35, letterSpacing: -0.8, fontWeight: "800", marginBottom: 6 },
   card: { borderWidth: 1, borderColor: "#dfdced", borderRadius: 16, padding: 14, gap: 10, backgroundColor: "#fff" },
   recorder: { backgroundColor: "#efe9ff", alignItems: "center", padding: 20 },
-  wordHints: { width: "100%", backgroundColor: "#fff" },
   heading: { color: "#222039", fontSize: 17, fontWeight: "700" },
   note: { color: "#625e76", fontSize: 14, flexShrink: 1 },
   error: { color: "#9a2838", fontSize: 14, flexShrink: 1 },

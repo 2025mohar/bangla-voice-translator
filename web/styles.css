@@ -66,26 +66,6 @@ h1 { margin: 0 0 8px; font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.12; 
   background: radial-gradient(ellipse at top, #e9e2ff, #f1edff 68%);
 }
 
-.word-hints {
-  display: grid;
-  gap: 5px;
-  width: min(100%, 360px);
-  margin-top: 14px;
-  color: #39324f;
-  text-align: left;
-  font-size: 0.9rem;
-}
-
-.word-hints input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #cac1e4;
-  border-radius: 8px;
-  font: inherit;
-  background: #fff;
-  color: #272238;
-}
-
 .waveform { height: 59px; display: flex; align-items: center; gap: 5px; margin-bottom: 15px; color: #795bd5; }
 .waveform i { width: 4px; height: 12px; border-radius: 8px; background: currentColor; }
 .waveform i:nth-child(3n) { height: 29px; }

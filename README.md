@@ -15,7 +15,7 @@ python3.11 -m venv .venv
 
 Open <http://127.0.0.1:8000>. Record or upload up to **five minutes** of spoken Bangla. Uploads can be up to **64 MB**. Edit the transcript before translating, especially names and numbers. You can also paste Bangla text directly into the transcript box.
 
-If a name or place is misheard, enter its expected Bangla spelling under **Name or word hints**, such as `চট্টগ্রামের, জাফলংয়ে`. Click **Transcribe this audio again** on the web to retry the current clip. On the phone, enter the hints before you record. Hints help the recognizer prefer those spellings when the sound matches.
+Click **Transcribe this audio again** on the web to retry the current clip.
 
 Translations preserve the taka currency label when the source uses `টাকা` and the model would otherwise substitute rupees. Review the amounts themselves against the recording.
 
