@@ -14,17 +14,11 @@ const clipNote = byId("clip-note");
 const preview = byId("preview");
 const wordHints = byId("word-hints");
 const retry = byId("retry-transcription");
-const secondPass = byId("second-pass");
-const reviewPanel = byId("review-panel");
-const reviewTranscript = byId("review-transcript");
-const useReview = byId("use-review");
-const dismissReview = byId("dismiss-review");
 
 let recorder;
 let timer;
 let previewUrl;
 let lastClip;
-let reviewReady = false;
 let phase = "idle";
 const maxSeconds = 5 * 60;
 const maxAudioBytes = 64 * 1024 * 1024;
@@ -49,10 +43,6 @@ function refresh() {
   wordHints.disabled = !idle;
   retry.hidden = !lastClip;
   retry.disabled = !idle;
-  secondPass.hidden = !lastClip || !reviewReady;
-  secondPass.disabled = !idle;
-  useReview.disabled = !idle;
-  dismissReview.disabled = !idle;
   transcript.readOnly = !idle;
   clear.disabled = !idle || !transcript.value;
   translate.disabled = !idle || !transcript.value.trim();
@@ -78,49 +68,29 @@ async function request(path, options) {
 async function checkConnection() {
   const connection = byId("connection");
   try {
-    const { ready, review_ready } = await request("health");
-    reviewReady = Boolean(ready && review_ready);
+    const { ready } = await request("health");
     connection.textContent = ready ? "Local models ready" : "Models need setup";
     connection.classList.toggle("ready", ready);
   } catch {
-    reviewReady = false;
     connection.textContent = "Local server unavailable";
     connection.classList.remove("ready");
   }
-  refresh();
 }
 
-function clearReview() {
-  reviewPanel.hidden = true;
-  reviewTranscript.value = "";
-}
-
-async function transcribe(audio, name, recording = false, mode = "fast") {
+async function transcribe(audio, name, recording = false) {
   lastClip = { audio, name, recording };
-  clearReview();
   phase = "working";
-  showStatus(mode === "review" ? "Running the slower second pass…" : "Transcribing Bangla…");
+  showStatus("Transcribing Bangla…");
   refresh();
   try {
     const form = new FormData();
     form.append("audio", audio, name);
     if (recording) form.append("recording", "true");
     if (wordHints.value.trim()) form.append("word_hints", wordHints.value.trim());
-    if (mode === "review") form.append("mode", "review");
     const result = await request("transcribe", { method: "POST", body: form });
-    if (mode === "review") {
-      if (result.transcript === transcript.value) {
-        showStatus("The second pass matched your current transcript.");
-      } else {
-        reviewTranscript.value = result.transcript;
-        reviewPanel.hidden = false;
-        showStatus("Compare the second pass with your current transcript.");
-      }
-    } else {
-      transcript.value = result.transcript;
-      translation.value = "";
-      showStatus("Transcript ready.");
-    }
+    transcript.value = result.transcript;
+    translation.value = "";
+    showStatus("Transcript ready.");
   } catch (error) {
     showStatus(error.message, true);
   } finally {
@@ -210,18 +180,6 @@ retry.addEventListener("click", () => {
   if (!lastClip || phase !== "idle") return;
   void transcribe(lastClip.audio, lastClip.name, lastClip.recording);
 });
-secondPass.addEventListener("click", () => {
-  if (!lastClip || phase !== "idle") return;
-  void transcribe(lastClip.audio, lastClip.name, lastClip.recording, "review");
-});
-useReview.addEventListener("click", () => {
-  transcript.value = reviewTranscript.value;
-  clearReview();
-  clearTranslation();
-  showStatus("Second-pass transcript selected.");
-  transcript.focus();
-});
-dismissReview.addEventListener("click", clearReview);
 file.addEventListener("change", () => {
   const audio = file.files[0];
   file.value = "";

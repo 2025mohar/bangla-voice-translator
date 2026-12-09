@@ -40,20 +40,8 @@
       </label>
       <audio id="preview" controls aria-label="Play captured audio" hidden></audio>
       <button id="retry-transcription" type="button" class="text-button" hidden>Transcribe this audio again</button>
-      <button id="second-pass" type="button" class="text-button" hidden>Try second pass (slower)</button>
     </section>
     <p id="status" class="status" role="status"></p>
-
-    <section id="review-panel" class="panel review-panel" aria-labelledby="review-heading" hidden>
-      <div class="panel-heading">
-        <h2 id="review-heading">Second-pass transcript</h2>
-        <button id="dismiss-review" type="button" class="text-button">Dismiss</button>
-      </div>
-      <textarea id="review-transcript" lang="bn" aria-labelledby="review-heading" readonly></textarea>
-      <div class="panel-footer">
-        <button id="use-review" type="button" class="primary">Use this transcript</button>
-      </div>
-    </section>
 
     <div class="panels">
       <section class="panel" aria-labelledby="transcript-heading">

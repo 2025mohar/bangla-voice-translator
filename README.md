@@ -21,16 +21,6 @@ Translations preserve the taka currency label when the source uses `টাকা
 
 If the dependencies and models are already installed, run only the last command and keep the terminal open while using the app.
 
-### Try a second transcription pass
-
-```sh
-.venv/bin/python prepare_models.py --second-pass
-```
-
-After this optional 1.4 GB model download, load an audio clip on the web and choose **Try second pass (slower)**. The second transcript appears separately so you can compare it with your draft and choose whether to use it. On the phone, enable **Use slower recognizer** before you record.
-
-On 36 Bangla spoken-question clips with mixed recording conditions, Zipformer made 59 word errors and the second-pass model made 50 out of 275 reference words. On the test Mac, the two recognizers took about 4 seconds and 131 seconds respectively, excluding downloads. The second pass can still miss words or make different mistakes.
-
 ## Run the phone app
 
 1. Put your phone and computer on the same trusted local network. From the repository's directory, start the backend with the LAN binding.
@@ -78,7 +68,5 @@ The FLEURS result corresponds to 17 word errors across 351 reference words on th
 The app code connects existing speech and translation models. The model files, downloaded evaluation data, and any local recordings are excluded from this repository.
 
 Speech recognition uses [SayedShaun's Bangla Zipformer INT8 ONNX export](https://huggingface.co/SayedShaun/bangla-zipformer-onnx), licensed under CC BY-SA 4.0 and run with sherpa-onnx. The setup script downloads its pinned weights separately.
-
-The optional second pass uses [OmiKhan's Bangla Whisper Medium CTranslate2 export](https://huggingface.co/OmiKhan/bangla-asr-whisper-medium-ct2). See the upstream model card for licensing and data provenance.
 
 Translation uses AI4Bharat IndicTrans2, with the [English ONNX export](https://huggingface.co/hari31416/indictrans2-indic-en-dist-200M-ONNX-int8) and the [Indic ONNX export](https://huggingface.co/hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8) for Hindi. See the model cards for details and licensing.

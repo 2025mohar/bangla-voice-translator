@@ -86,8 +86,6 @@ h1 { margin: 0 0 8px; font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.12; 
   color: #272238;
 }
 
-.review-panel { margin-bottom: 18px; }
-
 .waveform { height: 59px; display: flex; align-items: center; gap: 5px; margin-bottom: 15px; color: #795bd5; }
 .waveform i { width: 4px; height: 12px; border-radius: 8px; background: currentColor; }
 .waveform i:nth-child(3n) { height: 29px; }

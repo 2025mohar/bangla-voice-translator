@@ -10,24 +10,19 @@ import numpy as np
 import onnxruntime as ort
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
-from faster_whisper import WhisperModel
 from faster_whisper.vad import get_speech_timestamps
 from pydantic import BaseModel, Field
 from sentencepiece import SentencePieceProcessor
 from sherpa_onnx import OfflineRecognizer
 
 from local_translation import IndicTranslator, SentenceTooLong
-from prepare_models import (
-    MODELS_DIR, REVIEW_DIR, SPEECH_DIR, SPEECH_FILES, TRANSLATION_FILES,
-    review_model_ready, translation_dir,
-)
+from prepare_models import MODELS_DIR, SPEECH_DIR, SPEECH_FILES, TRANSLATION_FILES, translation_dir
 
 ort.disable_telemetry_events()
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="Bangla Voice Translator", docs_url=None, redoc_url=None)
 inference_lock = Lock()
-review_lock = Lock()
 
 MAX_AUDIO_BYTES = 64 * 1024 * 1024
 MAX_AUDIO_SECONDS = 5 * 60
@@ -70,13 +65,6 @@ def speech_model():
 @lru_cache(maxsize=1)
 def speech_tokenizer():
     return SentencePieceProcessor(model_file=str(SPEECH_DIR / "bpe.model"))
-
-
-@lru_cache(maxsize=1)
-def review_model():
-    return WhisperModel(
-        str(REVIEW_DIR), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True
-    )
 
 
 def encode_word_hints(hints):
@@ -140,20 +128,18 @@ def decode_audio(blob, recording=False):
     return audio
 
 
-def speech_clips(samples, max_seconds):
-    if len(samples) <= max_seconds * SAMPLE_RATE:
-        return [samples]
-    chunks = get_speech_timestamps(
-        samples, max_speech_duration_s=max_seconds, min_silence_duration_ms=650
-    )
-    return [samples[chunk["start"]:chunk["end"]] for chunk in chunks]
-
-
 def recognize(samples, word_hints=""):
+    clips = [samples]
+    if len(samples) > ASR_SEGMENT_SECONDS * SAMPLE_RATE:
+        chunks = get_speech_timestamps(
+            samples, max_speech_duration_s=ASR_SEGMENT_SECONDS, min_silence_duration_ms=650
+        )
+        clips = [samples[chunk["start"]:chunk["end"]] for chunk in chunks]
+
     model = speech_model()
     hotwords = encode_word_hints(word_hints) if word_hints else None
     transcript = []
-    for clip in speech_clips(samples, ASR_SEGMENT_SECONDS):
+    for clip in clips:
         stream = model.create_stream(hotwords)
         stream.accept_waveform(SAMPLE_RATE, clip)
         model.decode_stream(stream)
@@ -163,21 +149,9 @@ def recognize(samples, word_hints=""):
     return "\n".join(transcript)
 
 
-def recognize_review(samples, word_hints=""):
-    model = review_model()
-    transcript = []
-    for clip in speech_clips(samples, 30):
-        segments, _ = model.transcribe(
-            clip, language="bn", task="transcribe", beam_size=1,
-            condition_on_previous_text=False, hotwords=word_hints.strip() or None,
-        )
-        transcript.extend(segment.text.strip() for segment in segments if segment.text.strip())
-    return "\n".join(transcript)
-
-
 @app.get("/api/health")
 def health():
-    return {"ready": model_files_ready(), "review_ready": review_model_ready()}
+    return {"ready": model_files_ready()}
 
 
 @app.post("/api/transcribe")
@@ -185,7 +159,6 @@ def transcribe(
     audio: UploadFile,
     recording: Annotated[bool, Form()] = False,
     word_hints: Annotated[str, Form(max_length=300)] = "",
-    mode: Annotated[Literal["fast", "review"], Form()] = "fast",
 ):
     try:
         blob = audio.file.read(MAX_AUDIO_BYTES + 1)
@@ -195,16 +168,10 @@ def transcribe(
         raise HTTPException(413, "Choose an audio file of 64 MB or less.")
     if not model_files_ready():
         raise HTTPException(503, "Models are missing. Run python prepare_models.py on the computer.")
-    if mode == "review" and not review_model_ready():
-        raise HTTPException(503, "Run python prepare_models.py --second-pass on the computer first.")
     samples = decode_audio(blob, recording=recording)
     try:
-        if mode == "review":
-            with review_lock:
-                transcript = recognize_review(samples, word_hints)
-        else:
-            with inference_lock:
-                transcript = recognize(samples, word_hints)
+        with inference_lock:
+            transcript = recognize(samples, word_hints)
     except Exception as error:
         logger.exception("Local transcription failed")
         raise HTTPException(500, "Transcription failed. Check the server log and try again.") from error

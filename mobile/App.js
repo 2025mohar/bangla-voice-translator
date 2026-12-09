@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View,
+  ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import {
   AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder,
@@ -72,8 +72,6 @@ function Translator() {
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [wordHints, setWordHints] = useState("");
-  const [reviewReady, setReviewReady] = useState(false);
-  const [reviewPass, setReviewPass] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [translation, setTranslation] = useState("");
   const [target, setTarget] = useState("en");
@@ -110,8 +108,6 @@ function Translator() {
       if (typeof result.ready !== "boolean") throw new Error("This address is not a Bangla Voice server.");
       if (!result.ready) throw new Error("Download the models on the computer first.");
       setServer(url);
-      setReviewReady(Boolean(result.review_ready));
-      if (!result.review_ready) setReviewPass(false);
       try {
         savedServer.write(url);
       } catch {
@@ -150,7 +146,7 @@ function Translator() {
   async function stopRecording() {
     if (phaseRef.current !== "recording") return;
     changePhase("working");
-    notice(reviewPass ? "Running the slower second pass…" : "Transcribing Bangla…");
+    notice("Transcribing Bangla…");
     let audio;
     try {
       await recorder.stop();
@@ -159,7 +155,6 @@ function Translator() {
       const form = new FormData();
       form.append("audio", { uri: recorder.uri, name: "recording.m4a", type: "audio/mp4" });
       form.append("recording", "true");
-      if (reviewPass) form.append("mode", "review");
       if (wordHints.trim()) form.append("word_hints", wordHints.trim());
       const result = await request(server, "transcribe", { method: "POST", body: form });
       setTranscript(result.transcript);
@@ -186,7 +181,7 @@ function Translator() {
       if (elapsed === maxSeconds) void stopRecording();
     }, 200);
     return () => clearInterval(timer);
-  }, [recording, recorder, server, wordHints, reviewPass]);
+  }, [recording, recorder, server, wordHints]);
 
   async function translate() {
     if (phaseRef.current !== "idle" || !transcript.trim()) return;
@@ -243,17 +238,6 @@ function Translator() {
               maxLength={300}
               editable={idle}
             />
-            {server && reviewReady && (
-              <View style={styles.reviewOption}>
-                <Text style={styles.note}>Use slower recognizer</Text>
-                <Switch
-                  accessibilityLabel="Use the slower second-pass recognizer"
-                  value={reviewPass}
-                  onValueChange={setReviewPass}
-                  disabled={!idle}
-                />
-              </View>
-            )}
             <Button
               label={recording ? "Stop recording" : "Start recording"}
               onPress={recording ? stopRecording : startRecording}
@@ -318,7 +302,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: "#dfdced", borderRadius: 16, padding: 14, gap: 10, backgroundColor: "#fff" },
   recorder: { backgroundColor: "#efe9ff", alignItems: "center", padding: 20 },
   wordHints: { width: "100%", backgroundColor: "#fff" },
-  reviewOption: { flexDirection: "row", alignItems: "center", gap: 8 },
   heading: { color: "#222039", fontSize: 17, fontWeight: "700" },
   note: { color: "#625e76", fontSize: 14, flexShrink: 1 },
   error: { color: "#9a2838", fontSize: 14, flexShrink: 1 },
