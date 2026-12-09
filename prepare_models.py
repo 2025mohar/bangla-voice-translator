@@ -1,0 +1,69 @@
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from huggingface_hub import snapshot_download
+
+MODELS_DIR = Path(__file__).resolve().parent / ".models"
+SPEECH_DIR = MODELS_DIR / "fastconformer-bn"
+SPEECH_CHECKPOINT = "Sporer/sherpa-onnx-nemo-fastconformer-ctc-bn-int8"
+SPEECH_REVISION = "336395654289ad90945ea2273327802aa1c3e0e9"
+SPEECH_FILES = ("model.int8.onnx", "tokens.txt")
+TRANSLATION_CHECKPOINTS = {
+    "en": ("hari31416/indictrans2-indic-en-dist-200M-ONNX-int8", "a7ecdc0ba73148c6e1d051ca372332471d8aff4f"),
+    "hi": ("hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8", "b04956dee2f2a3e06e44bf09f8d654a6b81af99a"),
+}
+TRANSLATION_FILES = (
+    "encoder_model.onnx",
+    "encoder_model.onnx.data",
+    "decoder_model.onnx",
+    "decoder_shared.onnx.data",
+    "decoder_with_past_model.onnx",
+    "generation_config.json",
+    "tokenizer_src.json",
+    "tokenizer_tgt.json",
+    "tokenizer_meta.json",
+)
+
+
+def translation_dir(target):
+    return MODELS_DIR / ("indictrans2-" + target)
+
+
+def prepare_speech():
+    if all((SPEECH_DIR / file).is_file() for file in SPEECH_FILES):
+        return
+    print("Downloading the Bangla speech model", flush=True)
+    snapshot_download(
+        SPEECH_CHECKPOINT,
+        revision=SPEECH_REVISION,
+        token=False,
+        local_dir=SPEECH_DIR,
+        allow_patterns=SPEECH_FILES,
+    )
+
+
+def prepare_translation(target):
+    destination = translation_dir(target)
+    if all((destination / file).is_file() for file in TRANSLATION_FILES):
+        return
+    print(f"Downloading the {target} translation model", flush=True)
+    checkpoint, revision = TRANSLATION_CHECKPOINTS[target]
+    snapshot_download(
+        checkpoint,
+        revision=revision,
+        token=False,
+        local_dir=destination,
+        allow_patterns=[*TRANSLATION_FILES, "LICENSE", "NOTICE.md"],
+    )
+
+
+def main():
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        speech = pool.submit(prepare_speech)
+        list(pool.map(prepare_translation, TRANSLATION_CHECKPOINTS))
+        speech.result()
+    print(f"Models ready in {MODELS_DIR}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,172 @@
+import logging
+from functools import lru_cache
+from io import BytesIO
+from threading import Lock
+from typing import Annotated, Literal
+
+import av
+import numpy as np
+import onnxruntime as ort
+from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
+from faster_whisper.vad import get_speech_timestamps
+from pydantic import BaseModel, Field
+from sherpa_onnx import OfflineRecognizer
+
+from local_translation import IndicTranslator, SentenceTooLong
+from prepare_models import MODELS_DIR, SPEECH_DIR, SPEECH_FILES, TRANSLATION_FILES, translation_dir
+
+ort.disable_telemetry_events()
+
+logger = logging.getLogger(__name__)
+app = FastAPI(title="Bangla Voice Translator", docs_url=None, redoc_url=None)
+inference_lock = Lock()
+
+MAX_AUDIO_BYTES = 64 * 1024 * 1024
+MAX_AUDIO_SECONDS = 5 * 60
+SAMPLE_RATE = 16_000
+CODEC_PADDING_SAMPLES = SAMPLE_RATE // 10
+AUDIO_FORMATS = "wav,mp3,ogg,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,flac,aiff,aac,caf"
+
+
+class TranslationRequest(BaseModel):
+    text: str = Field(max_length=30_000)
+    target: Literal["en", "hi"]
+    preserve_lines: bool = False
+
+
+def model_files_ready():
+    return all(
+        (SPEECH_DIR / name).is_file() for name in SPEECH_FILES
+    ) and all(
+        (translation_dir(target) / name).is_file()
+        for target in ("en", "hi") for name in TRANSLATION_FILES
+    )
+
+
+@lru_cache(maxsize=1)
+def speech_model():
+    return OfflineRecognizer.from_nemo_ctc(
+        model=str(SPEECH_DIR / "model.int8.onnx"),
+        tokens=str(SPEECH_DIR / "tokens.txt"),
+        num_threads=4,
+    )
+
+
+@lru_cache(maxsize=2)
+def translation_model(target):
+    return IndicTranslator(translation_dir(target), target)
+
+
+def resampled_frames(container):
+    resampler = av.AudioResampler(format="flt", layout="mono", rate=SAMPLE_RATE)
+    for frame in container.decode(audio=0):
+        frame.pts = None
+        yield from resampler.resample(frame)
+    yield from resampler.resample(None)
+
+
+def decode_audio(blob, recording=False):
+    clip_samples = SAMPLE_RATE * MAX_AUDIO_SECONDS
+    samples = np.empty(clip_samples + CODEC_PADDING_SAMPLES, dtype=np.float32)
+    length = 0
+    try:
+        with av.open(BytesIO(blob), options={"format_whitelist": AUDIO_FORMATS}) as container:
+            if not container.streams.audio:
+                raise HTTPException(422, "Choose a file with an audio track.")
+            limit = clip_samples
+            if not recording and container.streams.audio[0].codec_context.name in {"aac", "mp3", "mp3float"}:
+                # These codecs can add padding beyond the original audio duration.
+                limit += CODEC_PADDING_SAMPLES
+            for converted in resampled_frames(container):
+                end = length + converted.samples
+                if end > limit:
+                    if not recording:
+                        raise HTTPException(413, "Use an audio clip of 5 minutes or less.")
+                    # Browser timers and the phone recorder can finish just after the limit.
+                    samples[length:limit] = converted.to_ndarray()[0, :limit - length]
+                    length = limit
+                    break
+                samples[length:end] = converted.to_ndarray()[0]
+                length = end
+    except (av.error.FFmpegError, ValueError) as error:
+        raise HTTPException(422, "Could not read the audio. Try WAV, MP3, M4A, Ogg or WebM.") from error
+
+    audio = samples[:min(length, clip_samples)]
+    if length < SAMPLE_RATE // 4 or np.max(np.abs(audio)) < 0.001:
+        raise HTTPException(422, "No speech detected. Try a clearer recording.")
+    return audio
+
+
+def recognize(samples):
+    clips = [samples]
+    if len(samples) > 30 * SAMPLE_RATE:
+        chunks = get_speech_timestamps(
+            samples, max_speech_duration_s=30, min_silence_duration_ms=650
+        )
+        clips = [samples[chunk["start"]:chunk["end"]] for chunk in chunks]
+
+    model = speech_model()
+    transcript = []
+    for clip in clips:
+        stream = model.create_stream()
+        stream.accept_waveform(SAMPLE_RATE, clip)
+        model.decode_stream(stream)
+        text = stream.result.text.strip()
+        if text:
+            transcript.append(text)
+    return "\n".join(transcript)
+
+
+@app.get("/api/health")
+def health():
+    return {"ready": model_files_ready()}
+
+
+@app.post("/api/transcribe")
+def transcribe(
+    audio: UploadFile,
+    recording: Annotated[bool, Form()] = False,
+):
+    try:
+        blob = audio.file.read(MAX_AUDIO_BYTES + 1)
+    finally:
+        audio.file.close()
+    if len(blob) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "Choose an audio file of 64 MB or less.")
+    if not model_files_ready():
+        raise HTTPException(503, "Models are missing. Run python prepare_models.py on the computer.")
+    samples = decode_audio(blob, recording=recording)
+    try:
+        with inference_lock:
+            transcript = recognize(samples)
+    except Exception as error:
+        logger.exception("Local transcription failed")
+        raise HTTPException(500, "Transcription failed. Check the server log and try again.") from error
+
+    if not any("\u0985" <= char <= "\u09b9" for char in transcript):
+        raise HTTPException(422, "No Bangla speech detected. Try a clearer recording.")
+    return {"transcript": transcript}
+
+
+@app.post("/api/translate")
+def translate(request: TranslationRequest):
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(422, "Enter some Bangla text to translate.")
+    if not model_files_ready():
+        raise HTTPException(503, "Models are missing. Run python prepare_models.py on the computer.")
+    try:
+        with inference_lock:
+            translated = translation_model(request.target).translate(text, request.preserve_lines)
+    except SentenceTooLong as error:
+        raise HTTPException(422, str(error)) from error
+    except Exception as error:
+        logger.exception("Local translation failed")
+        raise HTTPException(500, "Translation failed. Check the server log and try again.") from error
+    if not translated:
+        raise HTTPException(422, "No translation was generated. Try a shorter phrase.")
+    return {"translation": translated}
+
+
+app.mount("/", StaticFiles(directory=MODELS_DIR.parent / "web", html=True))

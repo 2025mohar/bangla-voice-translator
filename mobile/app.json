@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Bangla Voice Translator",
+    "slug": "bangla-voice-translator",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "local.banglavoice.translator",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to the Bangla speech and translation server on your computer.",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": {
+      "package": "local.banglavoice.translator"
+    },
+    "plugins": [
+      ["expo-audio", {
+        "microphonePermission": "Use your microphone to transcribe Bangla speech.",
+        "enableBackgroundPlayback": false
+      }],
+      ["expo-build-properties", {
+        "android": { "usesCleartextTraffic": true }
+      }]
+    ]
+  }
+}

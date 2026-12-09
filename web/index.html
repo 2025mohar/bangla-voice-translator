@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6fc">
+  <title>Bangla Voice Translator</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" lang="bn" aria-hidden="true">ব</span>
+      <span>Bangla Voice</span>
+    </div>
+    <span id="connection" class="connection">Checking models…</span>
+  </header>
+
+  <main>
+    <div class="introduction">
+      <h1>Bangla Voice Translator</h1>
+      <p>Transcribe spoken Bangla, then translate into English or Hindi.</p>
+    </div>
+
+    <section class="recorder" aria-label="Bangla audio">
+      <div class="waveform" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="record-controls">
+        <button id="record" type="button" class="primary"><span class="record-icon" aria-hidden="true"></span><span id="record-label">Start recording</span></button>
+        <button id="upload" type="button" class="secondary">Upload audio</button>
+        <input id="file" type="file" accept="audio/*,.m4a,.webm,.ogg,.wav,.mp3,.flac" hidden>
+      </div>
+      <p id="clip-note" class="clip-note">Up to 5 minutes per recording or upload</p>
+      <audio id="preview" controls aria-label="Play captured audio" hidden></audio>
+    </section>
+    <p id="status" class="status" role="status"></p>
+
+    <div class="panels">
+      <section class="panel" aria-labelledby="transcript-heading">
+        <div class="panel-heading">
+          <h2 id="transcript-heading">Bangla transcript</h2>
+          <button id="clear" type="button" class="text-button" disabled>Clear</button>
+        </div>
+        <textarea id="transcript" lang="bn" aria-labelledby="transcript-heading" maxlength="30000" spellcheck="false" placeholder="আপনার বাংলা লেখা এখানে দেখা যাবে।"></textarea>
+        <div class="panel-footer"><span>Edit the text before translating.</span><span id="count">0 / 30000</span></div>
+      </section>
+
+      <section class="panel" aria-labelledby="translation-heading">
+        <div class="panel-heading">
+          <h2 id="translation-heading">Translation</h2>
+          <button id="copy" type="button" class="text-button" disabled>Copy</button>
+        </div>
+        <textarea id="translation" aria-labelledby="translation-heading" readonly placeholder="Your translation will appear here."></textarea>
+        <div class="panel-footer translation-controls">
+          <div class="select-wrap">
+            <select id="target" aria-label="Translate into">
+              <option value="en">English</option>
+              <option value="hi">Hindi</option>
+            </select>
+          </div>
+          <button id="translate" type="button" class="primary" disabled>Translate</button>
+        </div>
+      </section>
+    </div>
+
+    <footer>Transcription and translation run on your computer.</footer>
+  </main>
+</body>
+</html>
