@@ -7,7 +7,7 @@ MODELS_DIR = Path(__file__).resolve().parent / ".models"
 SPEECH_DIR = MODELS_DIR / "bangla-zipformer"
 SPEECH_CHECKPOINT = "SayedShaun/bangla-zipformer-onnx"
 SPEECH_REVISION = "d3698b7410692c27d99592235fca2bfa824d0940"
-SPEECH_FILES = ("int8/encoder.onnx", "int8/decoder.onnx", "int8/joiner.onnx", "tokens.txt")
+SPEECH_FILES = ("int8/encoder.onnx", "int8/decoder.onnx", "int8/joiner.onnx", "tokens.txt", "bpe.model")
 TRANSLATION_CHECKPOINTS = {
     "en": ("hari31416/indictrans2-indic-en-dist-200M-ONNX-int8", "a7ecdc0ba73148c6e1d051ca372332471d8aff4f"),
     "hi": ("hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8", "b04956dee2f2a3e06e44bf09f8d654a6b81af99a"),

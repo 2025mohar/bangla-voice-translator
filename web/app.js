@@ -12,10 +12,13 @@ const clear = byId("clear");
 const status = byId("status");
 const clipNote = byId("clip-note");
 const preview = byId("preview");
+const wordHints = byId("word-hints");
+const retry = byId("retry-transcription");
 
 let recorder;
 let timer;
 let previewUrl;
+let lastClip;
 let phase = "idle";
 const maxSeconds = 5 * 60;
 const maxAudioBytes = 64 * 1024 * 1024;
@@ -37,6 +40,9 @@ function refresh() {
   recordLabel.textContent = recording ? "Stop recording" : "Start recording";
   record.disabled = !idle && !recording;
   upload.disabled = !idle;
+  wordHints.disabled = !idle;
+  retry.hidden = !lastClip;
+  retry.disabled = !idle;
   transcript.readOnly = !idle;
   clear.disabled = !idle || !transcript.value;
   translate.disabled = !idle || !transcript.value.trim();
@@ -72,6 +78,7 @@ async function checkConnection() {
 }
 
 async function transcribe(audio, name, recording = false) {
+  lastClip = { audio, name, recording };
   phase = "working";
   showStatus("Transcribing Bangla…");
   refresh();
@@ -79,6 +86,7 @@ async function transcribe(audio, name, recording = false) {
     const form = new FormData();
     form.append("audio", audio, name);
     if (recording) form.append("recording", "true");
+    if (wordHints.value.trim()) form.append("word_hints", wordHints.value.trim());
     const result = await request("transcribe", { method: "POST", body: form });
     transcript.value = result.transcript;
     translation.value = "";
@@ -168,6 +176,10 @@ async function toggleRecording() {
 
 record.addEventListener("click", toggleRecording);
 upload.addEventListener("click", () => file.click());
+retry.addEventListener("click", () => {
+  if (!lastClip || phase !== "idle") return;
+  void transcribe(lastClip.audio, lastClip.name, lastClip.recording);
+});
 file.addEventListener("change", () => {
   const audio = file.files[0];
   file.value = "";

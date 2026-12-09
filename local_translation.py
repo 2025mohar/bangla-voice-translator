@@ -12,10 +12,27 @@ from tokenizers import Tokenizer
 TARGET_LANGUAGES = {"en": "eng_Latn", "hi": "hin_Deva"}
 MAX_SOURCE_TOKENS = 160
 MAX_DECODER_TOKENS = 256
+TAKA_SOURCE = re.compile(r"(?<![\u0980-\u09ff])টাকা(?:র|য\u09bc|তে)?(?![\u0980-\u09ff])")
+EXPLICIT_RUPEE_SOURCE = re.compile(r"র[ুূ]প[িী]|ভারত[ীি]য\u09bc|নেপাল[িী]|₹|\b(?:inr|rupees?)\b", re.IGNORECASE)
+RUPEE_PREFIX = re.compile(r"(?:(?<!\w)(?:rs\.?|inr)|₹)\s*(\d+(?:[,.]\d+)*)", re.IGNORECASE)
+RUPEE_ENGLISH = re.compile(r"(?<!\w)(?:rupees?|rs\.?|inr)(?!\w)|₹", re.IGNORECASE)
+RUPEE_HINDI = re.compile(r"(?<![\u0900-\u097f])(?:र[ुू]पय(?:े|ा|ों)|रुपए)(?![\u0900-\u097f])")
 
 
 class SentenceTooLong(Exception):
     pass
+
+
+def preserve_taka(source, translation, target):
+    if not TAKA_SOURCE.search(source) or EXPLICIT_RUPEE_SOURCE.search(source):
+        return translation
+
+    unit = "taka" if target == "eng_Latn" else "टका"
+    translation = RUPEE_PREFIX.sub(lambda match: f"{match[1]} {unit}", translation)
+    translation = RUPEE_ENGLISH.sub(unit, translation)
+    if target == "hin_Deva":
+        translation = RUPEE_HINDI.sub(unit, translation)
+    return translation
 
 
 class IndicTranslator:
@@ -95,7 +112,7 @@ class IndicTranslator:
             self._supported_ids(tokens, "tgt_dict_size"), skip_special_tokens=True
         )
         translated, = processor.postprocess_batch([decoded], lang=self.target)
-        return translated.strip()
+        return preserve_taka(text, translated.strip(), self.target)
 
     def _translate_in_halves(self, text, processor):
         # Discard this attempt's placeholder map before starting either half.

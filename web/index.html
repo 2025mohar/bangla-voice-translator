@@ -33,7 +33,13 @@
         <input id="file" type="file" accept="audio/*,.m4a,.webm,.ogg,.wav,.mp3,.flac" hidden>
       </div>
       <p id="clip-note" class="clip-note">Up to 5 minutes per recording or upload</p>
+      <label class="word-hints" for="word-hints">
+        <span>Name or word hints (optional)</span>
+        <input id="word-hints" lang="bn" maxlength="300" placeholder="চট্টগ্রামের, জাফলংয়ে" autocomplete="off" spellcheck="false">
+        <small>Enter the Bangla spellings you expect, separated by commas.</small>
+      </label>
       <audio id="preview" controls aria-label="Play captured audio" hidden></audio>
+      <button id="retry-transcription" type="button" class="text-button" hidden>Transcribe this audio again</button>
     </section>
     <p id="status" class="status" role="status"></p>
 

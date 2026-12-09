@@ -3,6 +3,7 @@ from functools import lru_cache
 from io import BytesIO
 from threading import Lock
 from typing import Annotated, Literal
+from unicodedata import normalize
 
 import av
 import numpy as np
@@ -11,6 +12,7 @@ from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from faster_whisper.vad import get_speech_timestamps
 from pydantic import BaseModel, Field
+from sentencepiece import SentencePieceProcessor
 from sherpa_onnx import OfflineRecognizer
 
 from local_translation import IndicTranslator, SentenceTooLong
@@ -56,7 +58,29 @@ def speech_model():
         num_threads=4,
         decoding_method="modified_beam_search",
         max_active_paths=8,
+        hotwords_score=4.0,
     )
+
+
+@lru_cache(maxsize=1)
+def speech_tokenizer():
+    return SentencePieceProcessor(model_file=str(SPEECH_DIR / "bpe.model"))
+
+
+def encode_word_hints(hints):
+    phrases = dict.fromkeys(
+        part.strip() for part in normalize("NFC", hints).replace("\n", ",").split(",")
+        if part.strip()
+    )
+    encoded = []
+    for phrase in phrases:
+        tokens = speech_tokenizer().encode(phrase, out_type=str)
+        if tokens and all(
+            token not in {"<unk>", "<s>", "</s>"} and "/" not in token and ":" not in token
+            for token in tokens
+        ):
+            encoded.append(" ".join(tokens))
+    return "/".join(encoded) or None
 
 
 @lru_cache(maxsize=2)
@@ -104,7 +128,7 @@ def decode_audio(blob, recording=False):
     return audio
 
 
-def recognize(samples):
+def recognize(samples, word_hints=""):
     clips = [samples]
     if len(samples) > ASR_SEGMENT_SECONDS * SAMPLE_RATE:
         chunks = get_speech_timestamps(
@@ -113,9 +137,10 @@ def recognize(samples):
         clips = [samples[chunk["start"]:chunk["end"]] for chunk in chunks]
 
     model = speech_model()
+    hotwords = encode_word_hints(word_hints) if word_hints else None
     transcript = []
     for clip in clips:
-        stream = model.create_stream()
+        stream = model.create_stream(hotwords)
         stream.accept_waveform(SAMPLE_RATE, clip)
         model.decode_stream(stream)
         text = stream.result.text.strip()
@@ -133,6 +158,7 @@ def health():
 def transcribe(
     audio: UploadFile,
     recording: Annotated[bool, Form()] = False,
+    word_hints: Annotated[str, Form(max_length=300)] = "",
 ):
     try:
         blob = audio.file.read(MAX_AUDIO_BYTES + 1)
@@ -145,7 +171,7 @@ def transcribe(
     samples = decode_audio(blob, recording=recording)
     try:
         with inference_lock:
-            transcript = recognize(samples)
+            transcript = recognize(samples, word_hints)
     except Exception as error:
         logger.exception("Local transcription failed")
         raise HTTPException(500, "Transcription failed. Check the server log and try again.") from error
