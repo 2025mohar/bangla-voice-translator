@@ -2,6 +2,23 @@
 
 Record spoken Bangla, edit the transcript, and translate it into English or Hindi. The web app and Expo phone app share a local Python server. Public model files are downloaded during setup. Transcription and translation run on your computer without an account or API key.
 
+## Short demo
+
+Record this sample in the web app, or generate a test clip on macOS with the
+Piya voice installed and choose **Upload audio**.
+
+```sh
+say -v Piya -o /tmp/bangla-demo.aiff 'আমি আজ ঢাকায় যাচ্ছি। চায়ের দাম বিশ টাকা।'
+```
+
+1. The synthetic clip produced `আমি আজ ঢাকা আজ যা আছি চার্জ এর দাম বিশ টাকা` in a local run.
+2. Edit the transcript to `আমি আজ ঢাকায় যাচ্ছি। চায়ের দাম বিশ টাকা।`
+3. Select **Hindi** and click **Translate**. The local model returned
+   `मैं आज ढाका जा रहा हूँ। चाय की कीमत 20 टका है।`
+
+Check names and amounts before using the output. For the same example, the
+English model omitted the amount even after the transcript was corrected.
+
 ## Run the web app
 
 Use Python 3.11 and run these commands from this repository's directory.
@@ -17,7 +34,7 @@ Open <http://127.0.0.1:8000>. Record or upload up to **five minutes** of spoken 
 
 Click **Transcribe this audio again** on the web to retry the current clip.
 
-Translations preserve the taka currency label when the source uses `টাকা` and the model would otherwise substitute rupees. Review the amounts themselves against the recording.
+The app can correct some rupee labels to taka. For mixed currencies, it only corrects uniquely matched numeric amounts. Review the amounts themselves against the recording.
 
 If the dependencies and models are already installed, run only the last command and keep the terminal open while using the app.
 

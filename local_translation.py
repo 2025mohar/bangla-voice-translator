@@ -2,7 +2,8 @@
 
 import json
 import re
-from unicodedata import normalize
+from collections import Counter
+from unicodedata import decimal, normalize
 
 import numpy as np
 import onnxruntime as ort
@@ -19,15 +20,61 @@ RUPEE_ENGLISH = re.compile(r"(?<!\w)(?:rupees?|rs\.?|inr)(?!\w)|₹", re.IGNOREC
 RUPEE_HINDI = re.compile(r"(?<![\u0900-\u097f])(?:र[ुू]पय(?:े|ा|ों)|रुपए)(?![\u0900-\u097f])")
 
 
+AMOUNT = r"\d+(?:[,.]\d+)*"
+SOURCE_AMOUNT = re.compile(
+    rf"(?P<amount>{AMOUNT})\s*(?:(?P<taka>টাকা)(?![\u0980-\u09ff])|"
+    r"(?:ভারতীয়\s+)?রুপি|(?:Indian\s+)?rupees?\b|INR\b|₹)",
+    re.IGNORECASE,
+)
+TRANSLATED_AMOUNT = re.compile(
+    rf"(?:₹|\b(?:Rs\.?|INR))\s*(?P<after>{AMOUNT})"
+    rf"|(?P<before>{AMOUNT})\s*(?P<unit>taka\b|टका|rupees?\b|रुपये|रुपया|रुपए|₹)",
+    re.IGNORECASE,
+)
+
+
+def normalize_amount(value):
+    return "".join(str(decimal(char)) if char.isdecimal() else char for char in value)
+
+
+def preserve_mixed_currency(source, translation, unit):
+    source_amounts = list(SOURCE_AMOUNT.finditer(source))
+    source_counts = Counter(normalize_amount(match["amount"]) for match in source_amounts)
+    if not any(not match["taka"] for match in source_amounts):
+        return translation
+    taka_amounts = {
+        amount
+        for match in source_amounts
+        if match["taka"]
+        and source_counts[amount := normalize_amount(match["amount"])] == 1
+    }
+    output_counts = Counter(
+        normalize_amount(match["after"] or match["before"])
+        for match in TRANSLATED_AMOUNT.finditer(translation)
+    )
+
+    def replace(match):
+        amount = match["after"] or match["before"]
+        key = normalize_amount(amount)
+        if key in taka_amounts and output_counts[key] == 1:
+            return f"{amount} {unit}"
+        return match[0]
+
+    return TRANSLATED_AMOUNT.sub(replace, translation)
+
+
 class SentenceTooLong(Exception):
     pass
 
 
 def preserve_taka(source, translation, target):
-    if not TAKA_SOURCE.search(source) or EXPLICIT_RUPEE_SOURCE.search(source):
+    if not TAKA_SOURCE.search(source):
         return translation
 
     unit = "taka" if target == "eng_Latn" else "टका"
+    if EXPLICIT_RUPEE_SOURCE.search(source):
+        return preserve_mixed_currency(source, translation, unit)
+
     translation = RUPEE_PREFIX.sub(lambda match: f"{match[1]} {unit}", translation)
     translation = RUPEE_ENGLISH.sub(unit, translation)
     if target == "hin_Deva":

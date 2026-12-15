@@ -26,6 +26,24 @@ class TakaTranslationTests(unittest.TestCase):
         translation = "One hundred taka and ten Indian rupees."
         self.assertEqual(preserve_taka(source, translation, "eng_Latn"), translation)
 
+    def test_repairs_unique_mixed_currency_amounts_in_either_order(self):
+        source = "দাম ২০০ টাকা এবং ১০ ভারতীয় রুপি।"
+        self.assertEqual(
+            preserve_taka(source, "10 rupees and Rs. 200", "eng_Latn"),
+            "10 rupees and 200 taka",
+        )
+        self.assertEqual(
+            preserve_taka(source, "२०० रुपये और १० रुपये", "hin_Deva"),
+            "२०० टका और १० रुपये",
+        )
+
+    def test_leaves_ambiguous_mixed_currency_amounts_alone(self):
+        translation = "10 rupees and 10 rupees"
+        self.assertEqual(
+            preserve_taka("১০ টাকা এবং ১০ রুপি।", translation, "eng_Latn"),
+            translation,
+        )
+
     def test_keeps_non_currency_uses_of_taka_as_money(self):
         translation = "I have no money."
         self.assertEqual(

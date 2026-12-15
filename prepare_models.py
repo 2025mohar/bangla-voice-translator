@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from huggingface_hub import snapshot_download
@@ -58,10 +57,10 @@ def prepare_translation(target):
 
 
 def main():
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        speech = pool.submit(prepare_speech)
-        list(pool.map(prepare_translation, TRANSLATION_CHECKPOINTS))
-        speech.result()
+    # snapshot_download already downloads each model's files concurrently.
+    prepare_speech()
+    for target in TRANSLATION_CHECKPOINTS:
+        prepare_translation(target)
     print(f"Models ready in {MODELS_DIR}", flush=True)
 
 
